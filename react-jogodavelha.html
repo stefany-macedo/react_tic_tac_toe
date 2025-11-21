@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>React - Jogo da Velha</title>
+
+    <script src="https://unpkg.com/react@17/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@17/umd/react-dom.development.js"></script>
+
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        background: linear-gradient(to right, #e0f7fa, #f1f8e9);
+        padding: 20px;
+        color: #333;
+      }
+      h2 {
+        text-align: center;
+        color: #00796b;
+        text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.1);
+      }
+      .game {
+        display: flex;
+        gap: 24px;
+        align-items: flex-start;
+        justify-content: center;
+      }
+      .game-board {
+        background: #ffffff;
+        padding: 20px;
+        border-radius: 12px;
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+        transition: transform 0.2s ease;
+      }
+      .game-board:hover {
+        transform: translateY(-4px);
+      }
+      .game-info {
+        max-width: 220px;
+      }
+      .board-row {
+        display: flex;
+      }
+      .square {
+        width: 70px;
+        height: 70px;
+        background: #fefefe;
+        border: 2px solid #00796b;
+        font-size: 28px;
+        font-weight: bold;
+        text-align: center;
+        line-height: 70px;
+        cursor: pointer;
+        transition: background 0.2s, transform 0.2s;
+        border-radius: 8px;
+        margin: 4px;
+      }
+
+      .square:hover {
+        background: #b2dfdb;
+        transform: scale(1.05);
+      }
+
+      .square:focus {
+        outline: none;
+      }
+      .status {
+        margin-bottom: 15px;
+        font-weight: bold;
+        font-size: 18px;
+        text-align: center;
+      }
+      .winner {
+        color: #d32f2f;
+        text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.2);
+      }
+      .controls {
+        margin-top: 12px;
+        text-align: center;
+      }
+
+      button {
+        padding: 8px 14px;
+        border-radius: 6px;
+        border: none;
+        cursor: pointer;
+        transition: background 0.2s, transform 0.2s;
+        font-weight: bold;
+      }
+
+      button:hover {
+        transform: scale(1.05);
+      }
+
+      .btn-primary {
+        background-color: #00796b;
+        color: white;
+      }
+
+      .btn-primary:hover {
+        background-color: #004d40;
+      }
+
+      .btn-outline-secondary {
+        background: #fff;
+        border: 2px solid #00796b;
+        color: #00796b;
+      }
+
+      .btn-outline-secondary:hover {
+        background-color: #00796b;
+        color: #fff;
+      }
+
+      .thumbnail {
+        max-width: 340px;
+        border-radius: 12px;
+        display: block;
+        margin: 0 auto 18px auto;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        transition: transform 0.3s;
+      }
+
+      .thumbnail:hover {
+        transform: scale(1.03);
+      }
+      ol {
+        padding-left: 18px;
+      }
+
+      li {
+        margin-bottom: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+      // Square: representa um quadrado do tabuleiro
+      function Square({ value, onSquareClick }) {
+        return (
+          <button
+            className="square"
+            onClick={onSquareClick}
+            aria-label={`square ${value || "vazio"}`}
+          >
+            {value}
+          </button>
+        );
+      }
+
+      // Board: contém 9 quadrados e a lógica de jogadas locais
+      function Board({ xIsNext, squares, onPlay }) {
+        function handleClick(i) {
+          if (squares[i] || calculateWinner(squares)) return;
+          const nextSquares = squares.slice();
+          nextSquares[i] = xIsNext ? "X" : "O";
+          onPlay(nextSquares);
+        }
+
+        const winner = calculateWinner(squares);
+        let status = winner
+          ? `Vencedor: ${winner}`
+          : `Próximo jogador: ${xIsNext ? "X" : "O"}`;
+
+        return (
+          <>
+            <div className={"status" + (winner ? " winner" : "")}>{status}</div>
+
+            <div className="board-row">
+              <Square value={squares[0]} onSquareClick={() => handleClick(0)} />
+              <Square value={squares[1]} onSquareClick={() => handleClick(1)} />
+              <Square value={squares[2]} onSquareClick={() => handleClick(2)} />
+            </div>
+            <div className="board-row">
+              <Square value={squares[3]} onSquareClick={() => handleClick(3)} />
+              <Square value={squares[4]} onSquareClick={() => handleClick(4)} />
+              <Square value={squares[5]} onSquareClick={() => handleClick(5)} />
+            </div>
+            <div className="board-row">
+              <Square value={squares[6]} onSquareClick={() => handleClick(6)} />
+              <Square value={squares[7]} onSquareClick={() => handleClick(7)} />
+              <Square value={squares[8]} onSquareClick={() => handleClick(8)} />
+            </div>
+          </>
+        );
+      }
+
+      // Game: gerencia histórico, navegação entre jogadas e exibe o Board
+      function Game() {
+        const [history, setHistory] = React.useState([Array(9).fill(null)]);
+        const [currentMove, setCurrentMove] = React.useState(0);
+        const xIsNext = currentMove % 2 === 0;
+        const currentSquares = history[currentMove];
+
+        function handlePlay(nextSquares) {
+          const nextHistory = [
+            ...history.slice(0, currentMove + 1),
+            nextSquares,
+          ];
+          setHistory(nextHistory);
+          setCurrentMove(nextHistory.length - 1);
+        }
+
+        function jumpTo(move) {
+          setCurrentMove(move);
+        }
+
+        const moves = history.map((squares, move) => {
+          const description =
+            move > 0 ? `Ir para jogada #${move}` : "Ir para o início do jogo";
+          return (
+            <li key={move}>
+              <button
+                className="btn btn-sm btn-outline-secondary mb-2"
+                onClick={() => jumpTo(move)}
+              >
+                {description}
+              </button>
+            </li>
+          );
+        });
+
+        return (
+          <div>
+            <h2 style={{ textAlign: "center" }}>Jogo da Velha - React</h2>
+
+            <img
+              src="https://www.meme-arsenal.com/memes/0a7afe15dc581d625eb42e754f2ed563.jpg"
+              alt="Meme"
+              className="thumbnail"
+            />
+            <div className="game">
+              <div className="game-board">
+                <Board
+                  xIsNext={xIsNext}
+                  squares={currentSquares}
+                  onPlay={handlePlay}
+                />
+
+                <div className="controls">
+                  <button
+                    className="btn btn-primary"
+                    onClick={() => {
+                      setHistory([Array(9).fill(null)]);
+                      setCurrentMove(0);
+                    }}
+                  >
+                    Reiniciar Jogo
+                  </button>
+                </div>
+              </div>
+
+              <div className="game-info">
+                <h6>Histórico / Time Travel</h6>
+                <ol>{moves}</ol>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      // calculateWinner: verifica linhas, colunas e diagonais vencedoras
+      function calculateWinner(squares) {
+        const lines = [
+          [0, 1, 2],
+          [3, 4, 5],
+          [6, 7, 8],
+          [0, 3, 6],
+          [1, 4, 7],
+          [2, 5, 8],
+          [0, 4, 8],
+          [2, 4, 6],
+        ];
+        for (let i = 0; i < lines.length; i++) {
+          const [a, b, c] = lines[i];
+          if (
+            squares[a] &&
+            squares[a] === squares[b] &&
+            squares[a] === squares[c]
+          ) {
+            return squares[a];
+          }
+        }
+        return null;
+      }
+
+      ReactDOM.render(<Game />, document.getElementById("root"));
+    </script>
+  </body>
+</html>
